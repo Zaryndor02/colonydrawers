@@ -50,7 +50,7 @@ public final class Drawers
         return false;
     }
 
-    private static IItemHandler handlerAt(final Level level, final BlockPos pos)
+    static IItemHandler handlerAt(final Level level, final BlockPos pos)
     {
         final IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null);
         return handler != null ? handler : level.getCapability(Capabilities.ItemHandler.BLOCK, pos, Direction.UP);

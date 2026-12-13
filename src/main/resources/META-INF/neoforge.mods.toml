@@ -4,7 +4,7 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="colonydrawers"
-version="0.1.1"
+version="0.1.2"
 displayName="Colony Drawers"
 description="Les colons de MineColonies utilisent les drawers de Functional Storage."
 
