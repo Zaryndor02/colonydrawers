@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "package": "fr.monpote.colonydrawers.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "AiWorkerAccessor",
+    "DeliverymanMixin",
+    "WareHouseMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

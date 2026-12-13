@@ -1,0 +1,33 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.75'
+}
+
+version = mod_version
+group = 'fr.monpote'
+base.archivesName = 'colonydrawers-neoforge-1.21.1'
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = neo_version
+}
+
+repositories {
+    maven {
+        name = 'ldtteam'
+        url = 'https://ldtteam.jfrog.io/ldtteam/modding/'
+    }
+}
+
+dependencies {
+    // Compilation seulement : les mods sont déjà installés dans le jeu.
+    compileOnly("com.ldtteam:minecolonies:${minecolonies_version}") { transitive = false }
+    compileOnly("com.ldtteam:structurize:${structurize_version}") { transitive = false }
+    compileOnly("com.ldtteam:blockui:${blockui_version}") { transitive = false }
+    compileOnly("com.ldtteam:domum-ornamentum:${domum_version}") { transitive = false }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
