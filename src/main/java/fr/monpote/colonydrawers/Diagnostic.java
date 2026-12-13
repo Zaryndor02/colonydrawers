@@ -87,7 +87,7 @@ final class Diagnostic
             final IItemHandler handler = Drawers.handlerAt(level, pos);
             final StringBuilder line = new StringBuilder(entity.getClass().getSimpleName())
               .append(' ').append(pos.toShortString())
-              .append(Drawers.isDrawer(entity) ? " pris en charge" : " NON pris en charge")
+              .append(Drawers.isStorage(entity) ? " pris en charge" : " NON pris en charge")
               .append(handler == null ? ", contenu illisible" : ",");
             if (handler != null)
             {

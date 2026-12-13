@@ -6,6 +6,7 @@ import com.minecolonies.api.util.Tuple;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -24,6 +25,8 @@ public final class Drawers
     /** Drawers d'objets 1x1, 1x2, 2x2 (les versions "framed" héritent de cette classe). */
     private static final String DRAWER_CLASS = "com.buuz135.functionalstorage.block.tile.DrawerTile";
 
+    private static final String CABINET_CLASS = "com.buuz135.functionalstorage.block.tile.ArmoryCabinetTile";
+
     /**
      * Nombre maximal de piles annoncées par emplacement. Un drawer creative annonce Integer.MAX_VALUE objets :
      * sans ce plafond, les additions de MineColonies débordent.
@@ -36,13 +39,24 @@ public final class Drawers
 
     public static boolean isDrawer(final BlockEntity entity)
     {
+        return isA(entity, DRAWER_CLASS);
+    }
+
+    /** Drawer d'objets ou Armory Cabinet. */
+    public static boolean isStorage(final BlockEntity entity)
+    {
+        return isA(entity, DRAWER_CLASS) || isA(entity, CABINET_CLASS);
+    }
+
+    private static boolean isA(final BlockEntity entity, final String className)
+    {
         if (entity == null)
         {
             return false;
         }
         for (Class<?> type = entity.getClass(); type != null; type = type.getSuperclass())
         {
-            if (type.getName().equals(DRAWER_CLASS))
+            if (type.getName().equals(className))
             {
                 return true;
             }
@@ -79,7 +93,7 @@ public final class Drawers
                     if (pos.getX() >= minX && pos.getX() <= maxX
                           && pos.getY() >= minY && pos.getY() <= maxY
                           && pos.getZ() >= minZ && pos.getZ() <= maxZ
-                          && isDrawer(entity))
+                          && isStorage(entity))
                     {
                         found.add(pos.immutable());
                     }
@@ -176,6 +190,63 @@ public final class Drawers
             }
         }
         return remaining < wanted.getCount();
+    }
+
+    /**
+     * Range une pile dans les blocs de stockage du bâtiment et renvoie ce qui reste.
+     * Ordre : drawer contenant déjà l'objet (un creative le détruit), puis drawer vide pour les objets
+     * empilables, ou Armory Cabinet pour les objets non empilables.
+     */
+    public static ItemStack store(final Level level, final IBuilding building, final ItemStack stack)
+    {
+        final List<IItemHandler> drawers = new ArrayList<>();
+        final List<IItemHandler> cabinets = new ArrayList<>();
+        for (final BlockPos pos : findIn(level, building))
+        {
+            final IItemHandler handler = handlerAt(level, pos);
+            if (handler != null)
+            {
+                (isDrawer(level.getBlockEntity(pos)) ? drawers : cabinets).add(handler);
+            }
+        }
+
+        ItemStack rest = stack.copy();
+        for (final IItemHandler drawer : drawers)
+        {
+            for (int slot = 0; slot < drawer.getSlots() && !rest.isEmpty(); slot++)
+            {
+                if (ItemStack.isSameItemSameComponents(drawer.getStackInSlot(slot), rest))
+                {
+                    rest = drawer.insertItem(slot, rest, false);
+                }
+            }
+        }
+
+        if (!rest.isEmpty() && rest.getMaxStackSize() == 1)
+        {
+            for (final IItemHandler cabinet : cabinets)
+            {
+                rest = ItemHandlerHelper.insertItem(cabinet, rest, false);
+            }
+            // L'équipement ne va jamais occuper un drawer vide ; seaux, potions, etc. le peuvent.
+            if (rest.isEmpty() || rest.isDamageableItem() || rest.isEnchantable() || rest.is(Items.ENCHANTED_BOOK))
+            {
+                return rest;
+            }
+        }
+
+        for (final IItemHandler drawer : drawers)
+        {
+            for (int slot = 0; slot < drawer.getSlots() && !rest.isEmpty(); slot++)
+            {
+                // Une limite Integer.MAX_VALUE signale un creative (ou le vide) : ne jamais y créer un stock infini.
+                if (drawer.getStackInSlot(slot).isEmpty() && drawer.getSlotLimit(slot) != Integer.MAX_VALUE)
+                {
+                    rest = drawer.insertItem(slot, rest, false);
+                }
+            }
+        }
+        return rest;
     }
 
     private static boolean matches(final ItemStack wanted, final ItemStack stored)
