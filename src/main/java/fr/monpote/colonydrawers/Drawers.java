@@ -59,7 +59,7 @@ public final class Drawers
     /** Positions des drawers posés dans les limites du bâtiment (chunks chargés uniquement). */
     private static List<BlockPos> findIn(final Level level, final IBuilding building)
     {
-        final Tuple<BlockPos, BlockPos> corners = building.getCorners();
+        final net.minecraft.util.Tuple<BlockPos, BlockPos> corners = building.getCorners();
         final BlockPos a = corners.getA();
         final BlockPos b = corners.getB();
         final int minX = Math.min(a.getX(), b.getX()), maxX = Math.max(a.getX(), b.getX());

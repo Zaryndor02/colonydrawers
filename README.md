@@ -1,7 +1,7 @@
 # Colony Drawers — étape 1
 
 Minecraft 1.21.1, NeoForge 21.1.268, MineColonies 1.1.1420, Functional Storage.
-Non compilé ni testé à ce stade.
+Compile avec GitHub Actions ; pas encore testé en jeu.
 
 ## Fabriquer le .jar avec GitHub
 1. Crée un dépôt sur github.com.
