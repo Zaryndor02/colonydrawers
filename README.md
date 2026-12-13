@@ -1,4 +1,4 @@
-# Colony Drawers 0.3
+# Colony Drawers 0.4
 
 Minecraft 1.21.1, NeoForge 21.1.268, MineColonies 1.1.1420, Functional Storage.
 Compile avec GitHub Actions ; pas encore testé en jeu.

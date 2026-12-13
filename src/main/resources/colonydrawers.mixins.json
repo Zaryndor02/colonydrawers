@@ -5,6 +5,8 @@
   "mixins": [
     "AiWorkerAccessor",
     "DeliverymanMixin",
+    "StructurePlacerMixin",
+    "BuilderRemovalMixin",
     "DeliverymanDumpMixin",
     "AiWalkInvoker",
     "InventoryUtilsMixin",

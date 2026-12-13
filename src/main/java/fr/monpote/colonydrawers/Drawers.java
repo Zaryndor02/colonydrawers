@@ -77,6 +77,54 @@ public final class Drawers
         return isA(entity, CONTROLLER_CLASS) || isA(entity, ACCESS_POINT_CLASS);
     }
 
+    /** Drawer, Armory Cabinet, contrôleur ou point d'accès posé dans le monde : le bâtisseur n'y touche pas. */
+    public static boolean isProtected(final Level level, final BlockPos pos)
+    {
+        final BlockEntity entity = level.getBlockEntity(pos);
+        return isStorage(entity) || isAccess(entity)
+                 || entity != null && entity.getClass().getName().startsWith("com.buuz135.functionalstorage.");
+    }
+
+    /**
+     * Un drawer creative peut mémoriser un objet avec une quantité de 0 : il paraît vide et détruit ce qu'on y
+     * dépose. On remet la quantité à 1 pour que l'objet redevienne disponible à l'infini.
+     */
+    private static void reviveCreativeSlots(final IItemHandler drawer)
+    {
+        try
+        {
+            Class<?> type = drawer.getClass();
+            while (type != null && !type.getSimpleName().equals("BigInventoryHandler"))
+            {
+                type = type.getSuperclass();
+            }
+            if (type == null)
+            {
+                return;
+            }
+            final List<?> stored = (List<?>) type.getMethod("getStoredStacks").invoke(drawer);
+            for (int slot = 0; slot < stored.size(); slot++)
+            {
+                // Seul un creative annonce une limite de Integer.MAX_VALUE sur un emplacement normal.
+                if (drawer.getSlotLimit(slot) != Integer.MAX_VALUE)
+                {
+                    continue;
+                }
+                final Object big = stored.get(slot);
+                final ItemStack remembered = (ItemStack) big.getClass().getMethod("getStack").invoke(big);
+                if (!remembered.isEmpty() && (int) big.getClass().getMethod("getAmount").invoke(big) == 0)
+                {
+                    big.getClass().getMethod("setAmount", int.class).invoke(big, 1);
+                    type.getMethod("onChange").invoke(drawer);
+                }
+            }
+        }
+        catch (final ReflectiveOperationException e)
+        {
+            ColonyDrawers.LOGGER.error("Impossible de réparer un drawer creative", e);
+        }
+    }
+
     private static boolean isA(final BlockEntity entity, final String className)
     {
         if (entity == null)
@@ -318,6 +366,13 @@ public final class Drawers
                 {
                     storages.put(pos, new Storage(access, pos, handler, false, true));
                 }
+            }
+        }
+        for (final Storage storage : storages.values())
+        {
+            if (!storage.cabinet())
+            {
+                reviveCreativeSlots(storage.handler());
             }
         }
         return new ArrayList<>(storages.values());
