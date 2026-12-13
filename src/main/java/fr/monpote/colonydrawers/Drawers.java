@@ -16,6 +16,8 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -174,27 +176,41 @@ public final class Drawers
         return positions;
     }
 
-    /** Drawers reliés au contrôleur situé à cette position, ou visé par ce point d'accès. */
-    private static List<BlockPos> linkedDrawers(final Level level, final BlockPos access)
+    /** Position du contrôleur auquel ce bloc (contrôleur, point d'accès ou drawer) est relié, ou null. */
+    private static BlockPos controllerOf(final Level level, final BlockPos pos)
+    {
+        final BlockEntity entity = level.getBlockEntity(pos);
+        if (entity == null)
+        {
+            return null;
+        }
+        BlockPos controller = pos;
+        if (!isA(entity, CONTROLLER_CLASS))
+        {
+            try
+            {
+                controller = (BlockPos) entity.getClass().getMethod("getControllerPos").invoke(entity);
+            }
+            catch (final ReflectiveOperationException e)
+            {
+                return null;
+            }
+        }
+        return controller != null && level.isLoaded(controller) && isA(level.getBlockEntity(controller), CONTROLLER_CLASS) ? controller : null;
+    }
+
+    /** Tous les blocs reliés à ce contrôleur (drawers et points d'accès). */
+    private static List<BlockPos> linkedBlocks(final Level level, final BlockPos controllerPos)
     {
         final List<BlockPos> linked = new ArrayList<>();
-        BlockEntity controller = level.getBlockEntity(access);
+        final BlockEntity controller = level.getBlockEntity(controllerPos);
         try
         {
-            if (isA(controller, ACCESS_POINT_CLASS))
-            {
-                final BlockPos target = (BlockPos) controller.getClass().getMethod("getControllerPos").invoke(controller);
-                controller = target != null && level.isLoaded(target) ? level.getBlockEntity(target) : null;
-            }
-            if (!isA(controller, CONTROLLER_CLASS))
-            {
-                return linked;
-            }
             final Object connected = controller.getClass().getMethod("getConnectedDrawers").invoke(controller);
             for (final Object value : (List<?>) connected.getClass().getMethod("getConnectedDrawers").invoke(connected))
             {
                 final BlockPos pos = BlockPos.of((Long) value);
-                if (level.isLoaded(pos) && isDrawer(level.getBlockEntity(pos)))
+                if (level.isLoaded(pos))
                 {
                     linked.add(pos);
                 }
@@ -202,22 +218,65 @@ public final class Drawers
         }
         catch (final ReflectiveOperationException e)
         {
-            ColonyDrawers.LOGGER.error("Impossible de lire le contrôleur en {}", access, e);
+            ColonyDrawers.LOGGER.error("Impossible de lire le contrôleur en {}", controllerPos, e);
         }
         return linked;
     }
 
-    /** Tout le stockage d'un entrepôt : ses propres blocs, puis les drawers atteints par les contrôleurs. */
+    /** Parmi le contrôleur et ses points d'accès, celui qui est le plus proche de from. */
+    private static BlockPos closestAccess(final Level level, final BlockPos controller, final List<BlockPos> linked, final BlockPos from)
+    {
+        BlockPos best = controller;
+        for (final BlockPos pos : linked)
+        {
+            if (isA(level.getBlockEntity(pos), ACCESS_POINT_CLASS) && pos.distSqr(from) < best.distSqr(from))
+            {
+                best = pos;
+            }
+        }
+        return best;
+    }
+
+    /** Pour un coursier parti vers un contrôleur ou un point d'accès : l'accès équivalent le plus proche de lui. */
+    public static BlockPos nearestAccess(final Level level, final BlockPos pos, final BlockPos from)
+    {
+        if (!isAccess(level.getBlockEntity(pos)))
+        {
+            return pos;
+        }
+        final BlockPos controller = controllerOf(level, pos);
+        return controller == null ? pos : closestAccess(level, controller, linkedBlocks(level, controller), from);
+    }
+
+    private static IBuilding ownerOf(final BlockPos pos, final List<IBuilding> wareHouses, final IBuilding fallback)
+    {
+        return wareHouses.stream().filter(other -> inside(other, pos)).findFirst()
+                 .orElseGet(() -> wareHouses.stream()
+                                    .min(java.util.Comparator.comparingDouble(other -> other.getPosition().distSqr(pos)))
+                                    .orElse(fallback));
+    }
+
+    /**
+     * Tout le stockage d'un entrepôt. Un drawer relié à un contrôleur passe toujours par le contrôleur ou un
+     * point d'accès, même s'il est posé dans l'entrepôt ; les autres sont utilisés directement.
+     */
     public static List<Storage> storages(final Level level, final IBuilding wareHouse)
     {
-        final List<Storage> storages = new ArrayList<>();
-        final Set<BlockPos> seen = new HashSet<>();
+        final Map<BlockPos, Storage> storages = new LinkedHashMap<>();
+        final Set<BlockPos> controllers = new LinkedHashSet<>();
         for (final BlockPos pos : findIn(level, wareHouse, Drawers::isStorage))
         {
             final IItemHandler handler = handlerAt(level, pos);
-            if (handler != null && seen.add(pos))
+            if (handler == null)
             {
-                storages.add(new Storage(pos, pos, handler, !isDrawer(level.getBlockEntity(pos)), false));
+                continue;
+            }
+            final boolean drawer = isDrawer(level.getBlockEntity(pos));
+            storages.put(pos, new Storage(pos, pos, handler, !drawer, false));
+            final BlockPos controller = drawer ? controllerOf(level, pos) : null;
+            if (controller != null)
+            {
+                controllers.add(controller);
             }
         }
 
@@ -231,21 +290,37 @@ public final class Drawers
         }
         for (final BlockPos access : accessBlocks(level, wareHouse, wareHouses))
         {
-            for (final BlockPos pos : linkedDrawers(level, access))
+            final BlockPos controller = controllerOf(level, access);
+            if (controller != null)
             {
-                // Un drawer posé dans un entrepôt appartient à cet entrepôt, même relié ailleurs.
-                if (wareHouses.stream().anyMatch(other -> inside(other, pos)))
+                controllers.add(controller);
+            }
+        }
+
+        for (final BlockPos controller : controllers)
+        {
+            final List<BlockPos> linked = linkedBlocks(level, controller);
+            final BlockPos access = closestAccess(level, controller, linked, wareHouse.getPosition());
+            final boolean owned = ownerOf(controller, wareHouses, wareHouse) == wareHouse;
+            for (final BlockPos pos : linked)
+            {
+                if (!isDrawer(level.getBlockEntity(pos)))
+                {
+                    continue;
+                }
+                // Un drawer posé dans un entrepôt appartient à cet entrepôt ; dehors, au propriétaire du contrôleur.
+                if (!inside(wareHouse, pos) && (!owned || wareHouses.stream().anyMatch(other -> inside(other, pos))))
                 {
                     continue;
                 }
                 final IItemHandler handler = handlerAt(level, pos);
-                if (handler != null && seen.add(pos))
+                if (handler != null)
                 {
-                    storages.add(new Storage(access, pos, handler, false, true));
+                    storages.put(pos, new Storage(access, pos, handler, false, true));
                 }
             }
         }
-        return storages;
+        return new ArrayList<>(storages.values());
     }
 
     /** Contenu des drawers du bâtiment, découpé en piles normales comme le contenu d'un rack. */
@@ -287,7 +362,10 @@ public final class Drawers
             return false;
         }
         final List<IItemHandler> sources = new ArrayList<>();
-        for (final BlockPos from : isStorage(level.getBlockEntity(pos)) ? List.of(pos) : linkedDrawers(level, pos))
+        final BlockPos controller = isStorage(level.getBlockEntity(pos)) ? null : controllerOf(level, pos);
+        for (final BlockPos from : controller == null ? List.of(pos) : linkedBlocks(level, controller).stream()
+                                                                            .filter(linked -> isDrawer(level.getBlockEntity(linked)))
+                                                                            .toList())
         {
             final IItemHandler handler = handlerAt(level, from);
             if (handler != null)
@@ -395,8 +473,8 @@ public final class Drawers
             final IItemHandler drawer = storage.handler();
             for (int slot = 0; slot < drawer.getSlots() && !rest.isEmpty(); slot++)
             {
-                // Une limite Integer.MAX_VALUE signale un creative (ou le vide) : ne jamais y créer un stock infini.
-                if (drawer.getStackInSlot(slot).isEmpty() && drawer.getSlotLimit(slot) != Integer.MAX_VALUE)
+                // Une place libre d'un creative peut être remplie : le stock de cet objet devient alors infini.
+                if (drawer.getStackInSlot(slot).isEmpty())
                 {
                     rest = drawer.insertItem(slot, rest, simulate);
                 }

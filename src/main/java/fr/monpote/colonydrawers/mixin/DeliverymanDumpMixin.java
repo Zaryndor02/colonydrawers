@@ -73,7 +73,7 @@ public abstract class DeliverymanDumpMixin
             return;
         }
 
-        if (!((AiWalkInvoker) this).colonydrawers$walkToSafePos(target))
+        if (!((AiWalkInvoker) this).colonydrawers$walkToSafePos(Drawers.nearestAccess(level, target, worker.blockPosition())))
         {
             cir.setReturnValue(AIWorkerState.DUMPING);
             return;
