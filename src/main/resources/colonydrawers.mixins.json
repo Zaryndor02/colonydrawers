@@ -5,6 +5,7 @@
   "mixins": [
     "AiWorkerAccessor",
     "DeliverymanMixin",
+    "InventoryUtilsMixin",
     "WareHouseMixin"
   ],
   "injectors": { "defaultRequire": 1 }
