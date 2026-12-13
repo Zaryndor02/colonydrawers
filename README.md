@@ -1,4 +1,4 @@
-# Colony Drawers 0.2
+# Colony Drawers 0.3
 
 Minecraft 1.21.1, NeoForge 21.1.268, MineColonies 1.1.1420, Functional Storage.
 Compile avec GitHub Actions ; pas encore testé en jeu.
@@ -17,4 +17,4 @@ Compile avec GitHub Actions ; pas encore testé en jeu.
 4. Recommence avec l'upgrade creative : le stock ne doit pas diminuer.
 
 ## Pas encore fait
-Relance des demandes en attente, liste d'inventaire, drawers à la construction, compacting drawers, Storage Controller.
+Relance des demandes en attente, liste d'inventaire, drawers à la construction, compacting drawers.

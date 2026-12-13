@@ -60,6 +60,9 @@ final class Diagnostic
                 say(source, "Entrepôt " + wareHouse.getPosition().toShortString() + ", limites " + corners.getA().toShortString() + " -> " + corners.getB().toShortString());
                 final var stacks = Drawers.matchingStacks(level, wareHouse, stack -> true);
                 say(source, "  piles vues dans les drawers : " + stacks.size());
+                final var storages = Drawers.storages(level, wareHouse);
+                final long remote = storages.stream().filter(Drawers.Storage::remote).count();
+                say(source, "  blocs sur place : " + (storages.size() - remote) + ", drawers via contrôleur : " + remote);
                 if (!stacks.isEmpty())
                 {
                     final ItemStack first = stacks.get(0).getA();

@@ -51,7 +51,10 @@ public abstract class WareHouseMixin
             {
                 continue;
             }
-            final int moved = stack.getCount() - Drawers.store(level, building, stack).getCount();
+            // Sur place, seuls les blocs de l'entrepôt ; les drawers distants sont servis par le coursier lui-même.
+            final var local = Drawers.storages(level, building).stream().filter(storage -> !storage.remote()).toList();
+            final ItemStack rest = Drawers.addToFree(local, Drawers.addToMatching(local, stack, false), false);
+            final int moved = stack.getCount() - rest.getCount();
             if (moved > 0)
             {
                 inventory.extractItem(slot, moved, false);

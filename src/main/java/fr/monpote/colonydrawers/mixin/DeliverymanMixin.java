@@ -17,7 +17,7 @@ public abstract class DeliverymanMixin
     @Inject(method = "gatherIfInTileEntity", at = @At("HEAD"), cancellable = true)
     private void colonydrawers$gatherFromDrawer(final BlockEntity entity, final ItemStack stack, final CallbackInfoReturnable<Boolean> cir)
     {
-        if (Drawers.isDrawer(entity) && entity.getLevel() != null)
+        if ((Drawers.isStorage(entity) || Drawers.isAccess(entity)) && entity.getLevel() != null)
         {
             final AbstractEntityCitizen worker = ((AiWorkerAccessor) this).colonydrawers$getWorker();
             cir.setReturnValue(Drawers.gather(entity.getLevel(), entity.getBlockPos(), stack, worker.getInventoryCitizen()));
